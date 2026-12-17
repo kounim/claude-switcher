@@ -78,6 +78,8 @@ Everything else in `~/.claude.json` (projects, trusted folders, allowed tools, M
 
 `claude-switch` keeps each profile's `oauthAccount` and credentials, and on switch replaces only those, so you continue in the exact same environment with a different account. Before each switch, the live account is written back to the profile that owns it (matched by account UUID), so refreshed tokens are never lost. If the live account isn't saved in any profile, the switch is refused until you `--save` it.
 
+Claude Code asks for confirmation when it starts under a different account than last time, and remembers each approved move in `approvedAccountMoves` in `~/.claude.json`. On `--save` and on every switch, `claude-switch` marks moves between all saved profiles (both directions) as approved, so switching between your own accounts doesn't prompt.
+
 > **Note:** Claude Code must be fully quit before switching profiles. A running process keeps the old account in memory and may write it back to `~/.claude.json` / `~/.claude/.credentials.json`, undoing the switch. If any are running, the switch is refused and the detected processes are listed with their kind (`session`, `bg session`, `daemon`, `spare`) and working directory. Processes are matched by their executable, so background sessions run by `claude daemon` are caught too.
 
 Background sessions are managed by `claude daemon`, which respawns its spare processes when they are killed. Stop the daemon and all background sessions at once with `claude daemon stop --any` (the switch refusal shows this hint when they are running).
