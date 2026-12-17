@@ -55,7 +55,28 @@ elif op == 'apply':    # apply <profile conf> <live conf>: put profile oauthAcco
     d = load(a[1])
     d['oauthAccount'] = acct
     dump(a[1], d)
+elif op == 'approve':  # approve <live conf> <profile conf>...: pre-approve account moves between every pair of profiles
+    logins = []
+    for p in a[1:]:
+        acct = load(p).get('oauthAccount') or {}
+        if acct.get('accountUuid') and acct.get('organizationUuid'):
+            logins.append(f"login:{acct['accountUuid']}:{acct['organizationUuid']}")
+    d = load(a[0])
+    moves = d.get('approvedAccountMoves')
+    if not isinstance(moves, dict):
+        moves = d['approvedAccountMoves'] = {}
+    missing = [f'{x}>{y}' for x in logins for y in logins if x != y and moves.get(f'{x}>{y}') is not True]
+    if missing:
+        moves.update(dict.fromkeys(missing, True))
+        dump(a[0], d)
 PY
+}
+# Mark moves between all saved profiles as approved, so Claude Code doesn't ask after each switch
+approve_moves(){
+  local p fs=()
+  for p in $(profiles); do fs+=("$CONF.$p"); done
+  [ ${#fs[@]} -ge 2 ] || return 0
+  json_op approve "$CONF" "${fs[@]}" || echo "⚠ could not pre-approve account moves in $CONF" >&2
 }
 email_of(){ json_op email "$1" 2>/dev/null || echo '?'; }
 uuid_of(){ json_op uuid "$1" 2>/dev/null || true; }
@@ -263,6 +284,7 @@ if [ "$cmd" = save ]; then
   [ -f "$CRED" ] || die "credentials not found: run 'claude' and /login first"
   json_op extract "$CONF" "$CONF.$name"
   copy_atomic "$CRED" "$CRED.$name"
+  approve_moves
   echo "$name" > "$MARK"
   echo "✓ current account ($(email_of "$CONF")) saved as profile [$name]"
   exit 0
@@ -321,6 +343,7 @@ if [ -n "$live_uuid" ]; then
   json_op extract "$CONF" "$CONF.$owner"
   [ -f "$CRED" ] && copy_atomic "$CRED" "$CRED.$owner"
 fi
+approve_moves
 if [ "$owner" = "$target" ]; then
   echo "$target" > "$MARK"
   echo "✓ already on [$target]  ($(email_of "$CONF"))"
